@@ -1,0 +1,30 @@
+# To think of: 
+#   - using "tini" (apt-get install tini)
+#   - use separate work directory and its place
+#   - parameters for Debian and dotnot version
+FROM debian:bookworm-slim
+
+# "--uid 1001 --gid 1001" because GitHub runners mount Docker volumes with user_id 1001 
+# (they run the GitHub runner software under a user with this ID, and the software mounts 
+# volumes using its user_id). It could be worked around on self-hosted GitHub runners, but 
+# they usually also have another user (e.g., a devops user) that is not used to run GitHub 
+# runners, so it is easy to rebuild the Docker image.
+RUN adduser --uid 1001 --gid 1001 --comment "User to run builds" --disabled-password --quiet buildagent && \
+    mkdir -p /srv/workspace && chown buildagent: /srv/workspace
+WORKDIR /srv/workspace
+RUN apt-get update && apt-get -y --no-install-recommends install wget git ca-certificates && \
+    wget https://packages.microsoft.com/config/debian/12/packages-microsoft-prod.deb -O packages-microsoft-prod.deb && \
+    dpkg -i packages-microsoft-prod.deb && \
+    rm -f packages-microsoft-prod.deb && \ 
+    apt-get update && apt-get install -y dotnet-sdk-10.0 && \ 
+    apt-get clean && apt-get autoremove --purge && \ 
+    rm -rf /var/lib/apt/lists/* && rm -f /var/log/apt/* && >/var/log/dpkg.log
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=true \
+    DOTNET_NOLOGO=true
+USER buildagent
+RUN git --version && \ 
+    dotnet --list-sdks | awk -F'.' '{print $1}' | grep 10
+
+LABEL description="Veeam .NET builder image. Test task." \
+      builder_version="1.0"
+CMD ["bash"]
