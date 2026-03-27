@@ -4,6 +4,9 @@
 # another user (for example, a devops user) that is not used to run the GitHub runners, 
 # so it is easy to rebuild the Docker image.
 ARG UID_ARG=1001
+ARG WORKSPACEDIR=/srv/workspace
+ARG HOMEDIR=$WORKSPACEDIR
+ARG WORKUSER=buildagent
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get -y --no-install-recommends install wget curl git ca-certificates && \
@@ -16,10 +19,13 @@ RUN apt-get update && apt-get -y --no-install-recommends install wget curl git c
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=true \
     DOTNET_NOLOGO=true
 ARG UID_ARG
-RUN adduser --uid $UID_ARG --comment "User to run builds" --disabled-password --quiet buildagent && \
-    mkdir -p /srv/workspace && chown buildagent: /srv/workspace
+ARG WORKUSER
+ARG WORKSPACEDIR 
+ARG HOMEDIR
+RUN adduser --uid $UID_ARG --home $HOMEDIR --comment "User to run builds" --disabled-password --quiet $WORKUSER && \
+    mkdir -p $WORKSPACEDIR && chown $WORKUSER: $WORKSPACEDIR
 
-WORKDIR /srv/workspace
+WORKDIR $WORKSPACEDIR
 USER buildagent
 RUN git --version && \ 
     dotnet --list-sdks | awk -F'.' '{print $1}' | grep 8
